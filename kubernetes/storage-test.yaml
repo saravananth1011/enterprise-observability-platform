@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: observability-storage-test
+  namespace: observability
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: storage-test
+  namespace: observability
+spec:
+  restartPolicy: Never
+  containers:
+    - name: storage-test
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - |
+          echo "Observability storage test successful" > /data/test.txt
+          cat /data/test.txt
+          sleep 3600
+      volumeMounts:
+        - name: test-volume
+          mountPath: /data
+  volumes:
+    - name: test-volume
+      persistentVolumeClaim:
+        claimName: observability-storage-test
