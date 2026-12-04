@@ -1,0 +1,67 @@
+// Grafana Alloy - Kubernetes container log collection.
+// Reference configuration matching observability/alloy/values.yaml.
+
+// Discover Kubernetes pods.
+discovery.kubernetes "pods" {
+  role = "pod"
+}
+
+// Attach Kubernetes metadata and construct container log paths.
+discovery.relabel "pod_logs" {
+  targets = discovery.kubernetes.pods.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "namespace"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_name"]
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app"]
+    target_label  = "app"
+  }
+
+  rule {
+    source_labels = [
+      "__meta_kubernetes_pod_uid",
+      "__meta_kubernetes_pod_container_name",
+    ]
+    separator    = "/"
+    target_label = "__path__"
+    replacement  = "/var/log/pods/*$1/*.log"
+  }
+}
+
+// Match container log files on the Kubernetes node.
+local.file_match "pod_logs" {
+  path_targets = discovery.relabel.pod_logs.output
+}
+
+// Read Kubernetes container log files.
+loki.source.file "pod_logs" {
+  targets    = local.file_match.pod_logs.targets
+  forward_to = [loki.process.pod_logs.receiver]
+}
+
+// Parse CRI-formatted container log entries.
+loki.process "pod_logs" {
+  stage.cri {}
+
+  forward_to = [loki.write.local.receiver]
+}
+
+// Send collected logs to Loki.
+loki.write "local" {
+  endpoint {
+    url = "http://loki-gateway.observability.svc.cluster.local/loki/api/v1/push"
+  }
+}
