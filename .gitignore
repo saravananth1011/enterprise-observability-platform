@@ -9,9 +9,10 @@ secrets/
 # Python
 __pycache__/
 *.py[cod]
+*.pyo
+.pytest_cache/
 .venv/
 venv/
-.pytest_cache/
 
 # Terraform
 .terraform/
