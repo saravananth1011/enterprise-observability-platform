@@ -1,0 +1,72 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: enterprise-observability-alerts
+  namespace: observability
+  labels:
+    release: kps
+    app.kubernetes.io/part-of: enterprise-observability-platform
+spec:
+  groups:
+    - name: enterprise.observability.availability
+      interval: 30s
+      rules:
+        - alert: ObservabilityDeploymentUnavailable
+          expr: |
+            kube_deployment_spec_replicas{
+              namespace="observability"
+            }
+            >
+            kube_deployment_status_replicas_available{
+              namespace="observability"
+            }
+          for: 5m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "Observability deployment has unavailable replicas"
+            description: >-
+              Deployment {{ $labels.deployment }} in namespace
+              {{ $labels.namespace }} has fewer available replicas
+              than desired for more than 5 minutes.
+
+        - alert: ObservabilityStatefulSetUnavailable
+          expr: |
+            kube_statefulset_replicas{
+              namespace="observability"
+            }
+            >
+            kube_statefulset_status_replicas_ready{
+              namespace="observability"
+            }
+          for: 5m
+          labels:
+            severity: critical
+            team: platform
+          annotations:
+            summary: "Observability StatefulSet replicas are not ready"
+            description: >-
+              StatefulSet {{ $labels.statefulset }} in namespace
+              {{ $labels.namespace }} has fewer ready replicas
+              than desired for more than 5 minutes.
+
+        - alert: ObservabilityDaemonSetUnavailable
+          expr: |
+            kube_daemonset_status_desired_number_scheduled{
+              namespace="observability"
+            }
+            >
+            kube_daemonset_status_number_ready{
+              namespace="observability"
+            }
+          for: 5m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "Observability DaemonSet pods are not ready"
+            description: >-
+              DaemonSet {{ $labels.daemonset }} in namespace
+              {{ $labels.namespace }} has fewer ready pods
+              than desired for more than 5 minutes.
